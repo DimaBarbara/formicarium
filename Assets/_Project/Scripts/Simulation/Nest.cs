@@ -13,7 +13,7 @@ namespace Formicarium.Simulation
         Arena
     }
 
-    /// <summary>A chamber carved into the substrate (or the open foraging arena).</summary>
+    /// <summary>A chamber carved into the board (or the open foraging arena).</summary>
     public sealed class Chamber
     {
         internal readonly List<int> neighbours = new List<int>();
@@ -34,19 +34,18 @@ namespace Formicarium.Simulation
         public Vec2 Center { get; internal set; }
         public float RadiusX { get; internal set; }
         public float RadiusY { get; internal set; }
-        public int Row { get; }
-        public int Column { get; }
-        public IReadOnlyList<int> Neighbours => neighbours;
 
-        public string DisplayName => Type switch
-        {
-            ChamberType.Entrance => "the entrance chamber",
-            ChamberType.QueenChamber => "the royal chamber",
-            ChamberType.Nursery => "the nursery",
-            ChamberType.SeedStore => "the seed store",
-            ChamberType.Arena => "the arena",
-            _ => $"chamber {Id + 1}"
-        };
+        /// <summary>Grid row, 0 = back of the board. -1 for the arena.</summary>
+        public int Row { get; }
+
+        public int Column { get; }
+
+        /// <summary>Phase offsets that make each chamber's outline a little irregular when drawn.</summary>
+        public float ShapeA { get; internal set; }
+
+        public float ShapeB { get; internal set; }
+
+        public IReadOnlyList<int> Neighbours => neighbours;
     }
 
     /// <summary>A tunnel between two chambers, drawn and walked as a straight line between their centres.</summary>
@@ -62,24 +61,25 @@ namespace Formicarium.Simulation
         public int B { get; }
     }
 
-    /// <summary>The formicarium: chambers, tunnels and the open arena, all in world units (side view, y up).</summary>
+    /// <summary>
+    /// The formicarium seen from above: a rectangular board with chambers and tunnels carved into it,
+    /// and an open arena box on one corner. World units, x to the right, y towards the back.
+    /// </summary>
     public sealed class Nest
     {
         readonly List<Chamber> chambers = new List<Chamber>();
         readonly List<Tunnel> tunnels = new List<Tunnel>();
         readonly List<Chamber> seedStores = new List<Chamber>();
 
-        internal Nest(Rect2 substrateRect, Rect2 arenaRect, float arenaFloorY, float tunnelWidth)
+        internal Nest(Rect2 board, Rect2 arenaRect, float tunnelWidth)
         {
-            SubstrateRect = substrateRect;
+            Board = board;
             ArenaRect = arenaRect;
-            ArenaFloorY = arenaFloorY;
             TunnelWidth = tunnelWidth;
         }
 
-        public Rect2 SubstrateRect { get; }
+        public Rect2 Board { get; }
         public Rect2 ArenaRect { get; }
-        public float ArenaFloorY { get; }
         public float TunnelWidth { get; }
 
         public IReadOnlyList<Chamber> Chambers => chambers;
@@ -91,7 +91,7 @@ namespace Formicarium.Simulation
         public Chamber QueenChamber { get; internal set; }
         public Chamber Nursery { get; internal set; }
 
-        /// <summary>Number of chambers inside the substrate (the arena is not counted).</summary>
+        /// <summary>Number of chambers carved into the board (the arena is not counted).</summary>
         public int NestChamberCount
         {
             get
@@ -192,21 +192,20 @@ namespace Formicarium.Simulation
             return length;
         }
 
-        /// <summary>A random spot an ant can stand on: the floor half of a chamber, or the arena's sand.</summary>
+        /// <summary>A random spot an ant can stand on inside a chamber, or anywhere on the arena floor.</summary>
         public Vec2 RandomPointIn(Chamber chamber, Random rng)
         {
             if (chamber.Type == ChamberType.Arena)
             {
-                float t = (float)rng.NextDouble();
-                float x = ArenaRect.MinX + 0.35f + t * (ArenaRect.Width - 0.7f);
-                return new Vec2(x, ArenaFloorY + 0.04f + (float)rng.NextDouble() * 0.05f);
+                var a = ArenaRect;
+                return new Vec2(a.MinX + 0.3f + (float)rng.NextDouble() * (a.Width - 0.6f),
+                    a.MinY + 0.3f + (float)rng.NextDouble() * (a.Height - 0.6f));
             }
 
             double angle = rng.NextDouble() * Math.PI * 2.0;
             float r = (float)Math.Sqrt(rng.NextDouble()) * 0.55f;
-            float px = chamber.Center.X + (float)Math.Cos(angle) * r * chamber.RadiusX;
-            float py = chamber.Center.Y - chamber.RadiusY * 0.25f + (float)Math.Sin(angle) * r * chamber.RadiusY * 0.6f;
-            return new Vec2(px, py);
+            return new Vec2(chamber.Center.X + (float)Math.Cos(angle) * r * chamber.RadiusX,
+                chamber.Center.Y + (float)Math.Sin(angle) * r * chamber.RadiusY);
         }
 
         public Chamber NearestChamber(Vec2 point)

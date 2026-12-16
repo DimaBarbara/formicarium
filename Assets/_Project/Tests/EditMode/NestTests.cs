@@ -6,11 +6,12 @@ namespace Formicarium.Simulation.Tests
     public class NestTests
     {
         [Test]
-        public void Generate_Creates30ChambersPlusArena_AllReachable()
+        public void Generate_CreatesAbout30ChambersPlusArena_AllReachable()
         {
             var nest = NestGenerator.Generate(2026);
 
-            Assert.That(nest.NestChamberCount, Is.EqualTo(30));
+            Assert.That(nest.NestChamberCount, Is.EqualTo(NestGenerator.ChamberCount));
+            Assert.That(nest.NestChamberCount, Is.InRange(28, 32));
             Assert.That(nest.Arena.Type, Is.EqualTo(ChamberType.Arena));
 
             var seen = new HashSet<int> { nest.Arena.Id };
@@ -34,7 +35,27 @@ namespace Formicarium.Simulation.Tests
             Assert.That(nest.SeedStores.Count, Is.EqualTo(2));
             Assert.That(nest.AreConnected(nest.QueenChamber.Id, nest.Nursery.Id), Is.True);
             Assert.That(nest.AreConnected(nest.Entrance.Id, nest.Arena.Id), Is.True);
-            Assert.That(nest.QueenChamber.Center.Y, Is.LessThan(nest.Entrance.Center.Y), "queen lives deep in the nest");
+            float queenTrip = nest.PathLength(nest.FindPath(nest.Arena.Id, nest.QueenChamber.Id));
+            Assert.That(queenTrip, Is.GreaterThan(4f), "the queen lives far from the arena");
+        }
+
+        [Test]
+        public void Generate_KeepsArenaAndWaterChamberFreeOfChambers()
+        {
+            var nest = NestGenerator.Generate(2026);
+            var board = nest.Board;
+
+            Assert.That(board.Contains(new Vec2(nest.ArenaRect.MinX, nest.ArenaRect.MinY)), Is.True);
+            Assert.That(board.Contains(new Vec2(nest.ArenaRect.MaxX, nest.ArenaRect.MaxY)), Is.True);
+            foreach (var c in nest.Chambers)
+            {
+                if (c.Type == ChamberType.Arena)
+                    continue;
+                Assert.That(Overlaps(c, nest.ArenaRect), Is.False, $"chamber {c.Id} under the arena");
+                Assert.That(Overlaps(c, NestGenerator.WaterChamberRect), Is.False, $"chamber {c.Id} over the water chamber");
+                Assert.That(c.Center.X - c.RadiusX > board.MinX && c.Center.X + c.RadiusX < board.MaxX, Is.True);
+                Assert.That(c.Center.Y - c.RadiusY > board.MinY && c.Center.Y + c.RadiusY < board.MaxY, Is.True);
+            }
         }
 
         [Test]
@@ -79,5 +100,9 @@ namespace Formicarium.Simulation.Tests
                 Assert.That(apart, Is.True, $"chambers {i} and {j} overlap");
             }
         }
+
+        static bool Overlaps(Chamber c, Rect2 r) =>
+            c.Center.X + c.RadiusX > r.MinX && c.Center.X - c.RadiusX < r.MaxX &&
+            c.Center.Y + c.RadiusY > r.MinY && c.Center.Y - c.RadiusY < r.MaxY;
     }
 }

@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 
 namespace Formicarium.Game
 {
-    /// <summary>Turns mouse and touch into taps, drags and zoom. Positions are screen pixels, origin bottom-left.</summary>
+    /// <summary>Turns mouse and touch into taps, drags and zoom inside the formicarium view. Positions are screen pixels, origin bottom-left.</summary>
     public sealed class PointerInput
     {
         public struct Gestures
@@ -26,7 +26,7 @@ namespace Formicarium.Game
 
         float DragThreshold => Mathf.Max(10f, Screen.dpi > 0 ? Screen.dpi * 0.08f : 10f);
 
-        public Gestures Read(Func<Vector2, bool> isOverUi)
+        public Gestures Read(Func<Vector2, bool> isOutsideView)
         {
             var g = new Gestures { Zoom = 1f };
 #if ENABLE_INPUT_SYSTEM
@@ -39,7 +39,7 @@ namespace Formicarium.Game
             if (mouse != null)
             {
                 float scroll = mouse.scroll.ReadValue().y;
-                if (Mathf.Abs(scroll) > 0.01f && !isOverUi(mouse.position.ReadValue()))
+                if (Mathf.Abs(scroll) > 0.01f && !isOutsideView(mouse.position.ReadValue()))
                     g.Zoom = Mathf.Clamp(1f - Mathf.Clamp(scroll, -3f, 3f) * 0.08f, 0.6f, 1.4f);
             }
 
@@ -61,7 +61,7 @@ namespace Formicarium.Game
 
             lastPinchDistance = 0f;
             float scroll = Input.mouseScrollDelta.y;
-            if (Mathf.Abs(scroll) > 0.01f && !isOverUi(Input.mousePosition))
+            if (Mathf.Abs(scroll) > 0.01f && !isOutsideView(Input.mousePosition))
                 g.Zoom = Mathf.Clamp(1f - Mathf.Clamp(scroll, -3f, 3f) * 0.08f, 0.6f, 1.4f);
             Vector2 position = Input.mousePosition;
             bool pressedNow = Input.GetMouseButtonDown(0);
@@ -72,7 +72,7 @@ namespace Formicarium.Game
             {
                 pressing = true;
                 dragging = false;
-                ignorePress = isOverUi(position);
+                ignorePress = isOutsideView(position);
                 pressStart = lastPosition = position;
             }
             else if (pressing && held && !ignorePress)

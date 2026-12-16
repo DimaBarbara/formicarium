@@ -4,24 +4,21 @@ using UnityEngine;
 
 namespace Formicarium.Game
 {
-    /// <summary>Mirrors the simulation state into sprites each frame: ants, carried loads, seeds and brood.</summary>
+    /// <summary>Mirrors the simulation into sprites each frame: ants, loads, seeds, brood, food in the arena.</summary>
     public sealed class ColonyView
     {
-        const int OrderSeeds = 4;
+        const int OrderItems = 4;
         const int OrderBrood = 5;
-        const int OrderRing = 8;
         const int OrderAnts = 10;
-        const float QueenScale = 1.25f;
+        const int OrderRing = 12;
+        const float QueenScale = 0.85f;
 
         readonly Colony colony;
+        readonly Transform plane;
         readonly Transform root;
-        readonly Sprite[] workerFrames = { SpriteFactory.Ant(false, 0), SpriteFactory.Ant(false, 1) };
-        readonly Sprite[] queenFrames = { SpriteFactory.Ant(true, 0), SpriteFactory.Ant(true, 1) };
-        readonly Sprite seedSprite = SpriteFactory.Seed();
-        readonly Sprite[] broodSprites = { SpriteFactory.Brood(0), SpriteFactory.Brood(1), SpriteFactory.Brood(2) };
-
         readonly Dictionary<int, AntView> ants = new Dictionary<int, AntView>();
-        readonly Dictionary<int, SpriteRenderer> arenaSeeds = new Dictionary<int, SpriteRenderer>();
+        readonly Dictionary<int, SpriteRenderer> seeds = new Dictionary<int, SpriteRenderer>();
+        readonly Dictionary<int, SpriteRenderer> items = new Dictionary<int, SpriteRenderer>();
         readonly Dictionary<int, SpriteRenderer> brood = new Dictionary<int, SpriteRenderer>();
         readonly Dictionary<int, List<SpriteRenderer>> piles = new Dictionary<int, List<SpriteRenderer>>();
         readonly HashSet<int> seen = new HashSet<int>();
@@ -29,41 +26,52 @@ namespace Formicarium.Game
         readonly SpriteRenderer ring;
         float time;
 
-        public ColonyView(Transform parent, Colony colony)
+        public ColonyView(Transform worldParent, Transform plane, Colony colony)
         {
             this.colony = colony;
+            this.plane = plane;
             root = new GameObject("Colony").transform;
-            root.SetParent(parent, false);
+            root.SetParent(plane, false);
 
-            ring = NewRenderer("SelectionRing", SpriteFactory.Ring(), OrderRing);
+            ring = new GameObject("SelectionRing").AddComponent<SpriteRenderer>();
+            ring.transform.SetParent(worldParent, false);
+            ring.sprite = Art.SelectionRing;
+            ring.sortingOrder = OrderRing;
             ring.enabled = false;
 
             foreach (var store in colony.Nest.SeedStores)
                 piles[store.Id] = BuildPile(store);
         }
 
-        public Transform Root => root;
+        public void Destroy()
+        {
+            Kill(root.gameObject);
+            Kill(ring.gameObject);
+        }
 
-        public Vector2 AntPosition(int id) => ants.TryGetValue(id, out var view) ? (Vector2)view.Transform.position : Vector2.zero;
+        /// <summary>Where an ant is drawn, in world space.</summary>
+        public Vector2 AntWorldPosition(int id)
+        {
+            var ant = colony.FindAnt(id);
+            return ant != null ? NestView.ToWorld(ant.Position) : Vector2.zero;
+        }
 
-        public void Sync(float dt, int selectedId)
+        public void Sync(float dt, int highlightedId)
         {
             time += dt;
             SyncAnts(dt);
-            SyncArenaSeeds();
+            SyncSeeds();
+            SyncItems();
             SyncBrood();
             SyncPiles();
 
-            if (selectedId >= 0 && ants.TryGetValue(selectedId, out var selected))
+            var highlighted = highlightedId >= 0 ? colony.FindAnt(highlightedId) : null;
+            ring.enabled = highlighted != null;
+            if (highlighted != null)
             {
-                ring.enabled = true;
-                ring.transform.position = selected.Transform.position;
-                float pulse = 1f + 0.08f * Mathf.Sin(time * 5f);
-                ring.transform.localScale = Vector3.one * pulse * (selected.IsQueen ? 1.6f : 1f);
-            }
-            else
-            {
-                ring.enabled = false;
+                ring.transform.position = AntWorldPosition(highlightedId);
+                float pulse = Mathf.Lerp(12f, 17f, 0.5f + 0.5f * Mathf.Sin(time * Mathf.PI * 2f / 1.6f)) / 14f;
+                ring.transform.localScale = Vector3.one * pulse * (highlighted.Role == AntRole.Queen ? 1.4f : 1f);
             }
         }
 
@@ -79,43 +87,68 @@ namespace Formicarium.Game
                     ants.Add(ant.Id, view);
                 }
 
-                view.Update(ant, dt, ant.Role == AntRole.Queen ? queenFrames : workerFrames);
+                view.Update(ant, dt, ant.Role == AntRole.Queen ? Art.QueenFrames : Art.WorkerFrames);
             }
 
-            RemoveStale(ants, view => Object.Destroy(view.Transform.gameObject));
+            RemoveStale(ants, view => Kill(view.Body.gameObject));
         }
 
         AntView CreateAntView(Ant ant)
         {
             bool queen = ant.Role == AntRole.Queen;
-            var body = NewRenderer(queen ? "Queen" : ant.Name, queen ? queenFrames[0] : workerFrames[0], queen ? OrderAnts - 1 : OrderAnts);
+            var body = NewRenderer(queen ? "Queen" : "Worker " + ant.Id, (queen ? Art.QueenFrames : Art.WorkerFrames)[0],
+                queen ? OrderAnts - 1 : OrderAnts);
             body.transform.localScale = Vector3.one * (queen ? QueenScale : ant.Size);
 
             var load = new GameObject("Load").AddComponent<SpriteRenderer>();
             load.transform.SetParent(body.transform, false);
-            load.transform.localPosition = new Vector3(0.17f, 0f, 0f);
-            load.sprite = seedSprite;
+            load.transform.localPosition = new Vector3(0.36f, 0f, 0f);
             load.sortingOrder = OrderAnts + 1;
             load.enabled = false;
 
-            return new AntView(body, load, queen, new Vector2(ant.Position.X, ant.Position.Y), ant.Heading);
+            return new AntView(body, load, ant);
         }
 
-        void SyncArenaSeeds()
+        void SyncSeeds()
         {
             seen.Clear();
             foreach (var seed in colony.ArenaSeeds)
             {
                 seen.Add(seed.Id);
-                if (arenaSeeds.ContainsKey(seed.Id))
+                if (seeds.ContainsKey(seed.Id))
                     continue;
-                var r = NewRenderer("Seed", seedSprite, OrderSeeds);
-                r.transform.position = new Vector3(seed.Position.X, seed.Position.Y, 0f);
-                r.transform.rotation = Quaternion.Euler(0f, 0f, (seed.Id * 47) % 360);
-                arenaSeeds.Add(seed.Id, r);
+                var r = NewRenderer("Seed", Art.Seed, OrderItems);
+                r.transform.localPosition = new Vector3(seed.Position.X, seed.Position.Y, 0f);
+                r.transform.localRotation = Quaternion.Euler(0f, 0f, seed.Id * 47 % 360);
+                seeds.Add(seed.Id, r);
             }
 
-            RemoveStale(arenaSeeds, r => Object.Destroy(r.gameObject));
+            RemoveStale(seeds, r => Kill(r.gameObject));
+        }
+
+        void SyncItems()
+        {
+            seen.Clear();
+            foreach (var item in colony.ArenaItems)
+            {
+                seen.Add(item.Id);
+                if (!items.TryGetValue(item.Id, out var r))
+                {
+                    r = NewRenderer("ArenaItem", Art.Honey, OrderItems);
+                    r.transform.localPosition = new Vector3(item.Position.X, item.Position.Y, 0f);
+                    r.transform.localRotation = Quaternion.Euler(0f, 0f, item.Kind == ArenaItemKind.HoneyWater ? 0f : item.Id * 37 % 80 - 40);
+                    items.Add(item.Id, r);
+                }
+
+                r.sprite = item.Kind switch
+                {
+                    ArenaItemKind.Cricket => Art.Cricket,
+                    ArenaItemKind.Leftovers => Art.Leftovers,
+                    _ => Art.Honey
+                };
+            }
+
+            RemoveStale(items, r => Kill(r.gameObject));
         }
 
         void SyncBrood()
@@ -126,16 +159,21 @@ namespace Formicarium.Game
                 seen.Add(b.Id);
                 if (!brood.TryGetValue(b.Id, out var r))
                 {
-                    r = NewRenderer("Brood", broodSprites[0], OrderBrood);
-                    r.transform.position = new Vector3(b.Position.X, b.Position.Y, 0f);
-                    r.transform.rotation = Quaternion.Euler(0f, 0f, (b.Id * 61) % 360);
+                    r = NewRenderer("Brood", Art.Egg, OrderBrood);
+                    r.transform.localPosition = new Vector3(b.Position.X, b.Position.Y, 0f);
+                    r.transform.localRotation = Quaternion.Euler(0f, 0f, b.Id * 61 % 360);
                     brood.Add(b.Id, r);
                 }
 
-                r.sprite = broodSprites[(int)b.Stage];
+                r.sprite = b.Stage switch
+                {
+                    BroodStage.Egg => Art.Egg,
+                    BroodStage.Larva => Art.Larva,
+                    _ => Art.Pupa
+                };
             }
 
-            RemoveStale(brood, r => Object.Destroy(r.gameObject));
+            RemoveStale(brood, r => Kill(r.gameObject));
         }
 
         void SyncPiles()
@@ -149,35 +187,30 @@ namespace Formicarium.Game
             }
         }
 
-        /// <summary>Seed slots heaped on the floor of a store chamber, bottom row first.</summary>
+        /// <summary>Seed slots heaped on the floor of a store chamber, filled from the middle outwards.</summary>
         List<SpriteRenderer> BuildPile(Chamber store)
         {
             var list = new List<SpriteRenderer>();
             var random = new System.Random(store.Id);
-            float floor = store.Center.Y - store.RadiusY * 0.78f;
-            for (int row = 0; list.Count < Colony.StoreCapacity && row < 12; row++)
+            for (int row = 0; list.Count < Colony.StoreCapacity && row < 14; row++)
             {
-                float y = floor + row * 0.05f;
+                float y = store.Center.Y - store.RadiusY * 0.55f + row * 0.065f;
                 float dy = (y - store.Center.Y) / store.RadiusY;
-                float halfWidth = store.RadiusX * Mathf.Sqrt(Mathf.Max(0f, 1f - dy * dy)) * (0.85f - row * 0.06f);
-                for (float x = -halfWidth; x <= halfWidth && list.Count < Colony.StoreCapacity; x += 0.08f)
+                float halfWidth = store.RadiusX * 0.72f * Mathf.Sqrt(Mathf.Max(0f, 1f - dy * dy));
+                for (float x = -halfWidth; x <= halfWidth && list.Count < Colony.StoreCapacity; x += 0.11f)
                 {
-                    var r = NewRenderer("StoredSeed", seedSprite, OrderSeeds);
-                    float jitter = (float)random.NextDouble() * 0.03f;
-                    r.transform.position = new Vector3(store.Center.X + x + jitter, y + jitter * 0.5f, 0f);
-                    r.transform.rotation = Quaternion.Euler(0f, 0f, random.Next(360));
+                    var r = NewRenderer("StoredSeed", Art.Seed, OrderItems);
+                    float jitter = (float)random.NextDouble() * 0.04f;
+                    r.transform.localPosition = new Vector3(store.Center.X + x + jitter, y + jitter * 0.5f, 0f);
+                    r.transform.localRotation = Quaternion.Euler(0f, 0f, random.Next(360));
                     r.enabled = false;
                     list.Add(r);
                 }
             }
 
-            // fill from the middle of the bottom row outwards so piles look heaped
+            var centre = new Vector2(store.Center.X, store.Center.Y - store.RadiusY * 0.55f);
             list.Sort((a, b) =>
-            {
-                float ka = a.transform.position.y * 4f + Mathf.Abs(a.transform.position.x - store.Center.X);
-                float kb = b.transform.position.y * 4f + Mathf.Abs(b.transform.position.x - store.Center.X);
-                return ka.CompareTo(kb);
-            });
+                ((Vector2)a.transform.localPosition - centre).sqrMagnitude.CompareTo(((Vector2)b.transform.localPosition - centre).sqrMagnitude));
             return list;
         }
 
@@ -203,52 +236,59 @@ namespace Formicarium.Game
             }
         }
 
+        public static void Kill(Object o)
+        {
+            if (o == null)
+                return;
+            if (Application.isPlaying)
+                Object.Destroy(o);
+            else
+                Object.DestroyImmediate(o);
+        }
+
         sealed class AntView
         {
-            readonly SpriteRenderer body;
             readonly SpriteRenderer load;
             Vector2 lastPosition;
             float angle;
             float stride;
             int frame;
 
-            public AntView(SpriteRenderer body, SpriteRenderer load, bool queen, Vector2 position, float heading)
+            public AntView(SpriteRenderer body, SpriteRenderer load, Ant ant)
             {
-                this.body = body;
+                Body = body;
                 this.load = load;
-                IsQueen = queen;
-                lastPosition = position;
-                angle = heading * Mathf.Rad2Deg;
-                body.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, 0f, angle));
+                lastPosition = new Vector2(ant.Position.X, ant.Position.Y);
+                angle = ant.Heading * Mathf.Rad2Deg;
+                body.transform.localPosition = lastPosition;
+                body.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
             }
 
-            public Transform Transform => body.transform;
-            public bool IsQueen { get; }
+            public SpriteRenderer Body { get; }
 
             public void Update(Ant ant, float dt, Sprite[] frames)
             {
                 var position = new Vector2(ant.Position.X, ant.Position.Y);
-                float moved = (position - lastPosition).magnitude;
+                stride += (position - lastPosition).magnitude;
                 lastPosition = position;
 
-                float target = ant.Heading * Mathf.Rad2Deg;
-                angle = Mathf.LerpAngle(angle, target, 1f - Mathf.Exp(-dt * 14f));
-                body.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, 0f, angle));
+                angle = Mathf.LerpAngle(angle, ant.Heading * Mathf.Rad2Deg, 1f - Mathf.Exp(-dt * 14f));
+                Body.transform.localPosition = position;
+                Body.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
 
-                stride += moved;
-                if (stride > 0.045f)
+                if (stride > 0.06f)
                 {
                     stride = 0f;
                     frame = 1 - frame;
                 }
 
-                body.sprite = frames[frame];
-                body.color = Color.Lerp(new Color(0.55f, 0.5f, 0.45f), Color.white, Mathf.Clamp01(ant.Health * 1.5f));
+                Body.sprite = frames[frame];
+                Body.color = Color.Lerp(new Color(0.6f, 0.55f, 0.5f), Color.white, Mathf.Clamp01(ant.Health * 1.5f));
 
-                bool carrying = ant.CarryingSeed || ant.CarryingFood;
-                load.enabled = carrying;
-                if (carrying)
-                    load.transform.localScale = Vector3.one * (ant.CarryingFood ? 0.6f : 1f);
+                Sprite carried = ant.CarryingSeed ? Art.Seed : ant.CarryingProtein ? Art.Protein : ant.CarryingFood ? Art.Crumb : null;
+                load.enabled = carried != null;
+                if (carried != null)
+                    load.sprite = carried;
             }
         }
     }

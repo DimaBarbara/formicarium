@@ -4,12 +4,17 @@ A mobile formicarium (ant farm) simulator for iOS and Android, built with Unity 
 
 ## Status
 
-First playable prototype. Open `Assets/_Project/Scenes/Main.unity` and press **Play**.
-Everything (nest, ants, seeds, HUD) is created from code when the scene starts; there is no imported art.
+Playable prototype styled after the approved mockups (Claude design canvas "Гра про мурах: макети екранів":
+colony choice, formicarium, ant close-up, care). Open `Assets/_Project/Scenes/Main.unity` and press **Play**;
+for the phone layout set the Game view to a portrait size such as 1080 × 2340 or 1170 × 2532.
+All pictures are drawn in code when the game starts; the only imported assets are the two fonts.
 
 - Unity Editor: **6.7 LTS (6000.7.0f1)**
 - Based on the Unity 2D cross-platform template (URP 2D, Input System)
+- **Gamma colour space** (so the IMGUI screens and sprites show the mockups' exact colours;
+  in Linear space with URP, IMGUI colours come out washed out)
 - Asset serialization: Force Text; Version Control: Visible Meta Files; default editor mode: 2D
+- UI language: Ukrainian, like the mockups
 
 ## Requirements
 
@@ -30,25 +35,26 @@ Everything (nest, ants, seeds, HUD) is created from code when the scene starts; 
 
 ## How to play
 
-A side view of an acrylic formicarium with a young *Messor structor* (harvester ant) colony:
-30 chambers joined by tunnels, a foraging arena on top, the queen in the deepest chamber,
-the brood in the nursery next to her and two seed stores near the top.
+A young *Messor structor* (harvester ant) colony in an acrylic formicarium, seen at an angle from above:
+31 chambers joined by tunnels on a printed board (moss, lava or oak), a glass arena box on the back-right
+corner, a water chamber at the front, the queen and nursery on the left, two seed stores.
 
-- **Watch**: foragers walk out to the arena, pick up seeds and carry them down to a seed store;
-  nurses fetch seed meal and tend eggs, larvae and pupae; the queen lays eggs.
-- **Follow an ant**: tap or click it. The camera follows it and a panel shows its role, what it is
-  doing and its health. Tap empty space or **Stop following** to let go; **Whole nest** zooms out.
-- **Look around**: drag to pan, scroll or pinch to zoom.
-- **Care** (buttons at the bottom):
-  - **Water** adds humidity. Ideal is 40–70 %; the nest dries out over time, and above 85 % mould sets in.
-  - **Heat** warms the nest with the heat mat. Ideal is 24–30 °C; it cools back towards 21 °C room temperature.
-  - **Add seeds** scatters seeds in the arena for the foragers. The colony eats from the seed stores.
-  - **Speed** switches between 1x and 3x.
-- The top panel shows workers, brood, humidity, temperature, food and the colony's mood.
-  Good care makes the queen lay more and the brood grow into new workers; neglect (dry, cold,
-  no seeds) slows the brood, then kills brood and workers. If the queen dies, start a new colony.
+1. **Colony choice** — pick the board finish (Мох / Лава / Дуб) and press **Заселити жнеців**.
+   The queen starts with 12 workers; other species are marked "скоро".
+2. **Colony** (tab **Колонія**) — the formicarium with labels, a spotlight on a busy ant, ring gauges for
+   temperature, humidity, food (days of stored seed) and cleanliness, and a card with the most urgent
+   problem and a one-tap fix. Drag to pan, scroll or pinch to zoom. The gear opens speed ×1/×3 and a new colony.
+3. **Tap an ant** — a close-up under a magnifier: role (forager, nurse, miller, queen), age, size, what
+   she is doing now with progress and a fact, and today's diary. **Стежити за нею** follows her on the
+   formicarium; **Дати імʼя** names her.
+4. **Care** (tab **Догляд**) — water the nest (norm 50–70 %, mould above 85 %), set the heat mat under
+   the arena (Вимк / Слабо / Сильно; nights are cold, norm 21–26 °C), put food in the arena (seeds ×20,
+   a cricket for protein, honey water for sugar) and clean up (leftovers and a full midden lower cleanliness).
+5. **Journal** (tab **Журнал**) — the colony's events. **Shop** (tab **Магазин**) is a placeholder.
 
-One in-game day is two minutes.
+Good care makes the queen lay more and the brood grow into new workers (protein speeds up larvae, sugar
+keeps workers fit); dry, cold, dirty or hungry nests slow the brood, then kill brood and workers. One
+in-game day is two minutes. The winter countdown on the care screen is cosmetic for now.
 
 ## Tests
 
@@ -62,7 +68,8 @@ Assets/
   _Project/            # all game-specific content lives here
     Scripts/
       Simulation/      # Formicarium.Simulation: plain C#, no UnityEngine (nest, climate, ants, brood, colony)
-      Game/            # Formicarium.Game: drawing, camera, input, HUD; wraps the simulation
+      Game/            # Formicarium.Game: board painting, sprites, camera, input, screens (IMGUI), Ukrainian texts
+    Editor/            # editor helper: keeps an open editor in Gamma colour space
     Tests/
       EditMode/        # NUnit edit-mode tests for the simulation
     Scenes/            # Main.unity: the game scene
@@ -74,6 +81,7 @@ Assets/
     Materials/
     ScriptableObjects/ # data assets: species, food, upgrades
     Resources/
+      Fonts/           # Unbounded Bold, Nunito Bold/ExtraBold (SIL Open Font License, OFL-*.txt)
   Plugins/             # third-party native plugins and SDKs
 ```
 
