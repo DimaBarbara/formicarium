@@ -4,8 +4,8 @@ A mobile formicarium (ant farm) simulator for iOS and Android, built with Unity 
 
 ## Status
 
-Empty Unity 2D project (URP 2D renderer), ready for development. It has one starter scene,
-`Assets/_Project/Scenes/Main.unity`, which is also the only scene in Build Settings.
+First playable prototype. Open `Assets/_Project/Scenes/Main.unity` and press **Play**.
+Everything (nest, ants, seeds, HUD) is created from code when the scene starts; there is no imported art.
 
 - Unity Editor: **6.7 LTS (6000.7.0f1)**
 - Based on the Unity 2D cross-platform template (URP 2D, Input System)
@@ -28,19 +28,44 @@ Empty Unity 2D project (URP 2D renderer), ready for development. It has one star
    **Project Settings → Player** (they are still the template defaults).
 6. Always commit `.meta` files together with their assets.
 
+## How to play
+
+A side view of an acrylic formicarium with a young *Messor structor* (harvester ant) colony:
+30 chambers joined by tunnels, a foraging arena on top, the queen in the deepest chamber,
+the brood in the nursery next to her and two seed stores near the top.
+
+- **Watch**: foragers walk out to the arena, pick up seeds and carry them down to a seed store;
+  nurses fetch seed meal and tend eggs, larvae and pupae; the queen lays eggs.
+- **Follow an ant**: tap or click it. The camera follows it and a panel shows its role, what it is
+  doing and its health. Tap empty space or **Stop following** to let go; **Whole nest** zooms out.
+- **Look around**: drag to pan, scroll or pinch to zoom.
+- **Care** (buttons at the bottom):
+  - **Water** adds humidity. Ideal is 40–70 %; the nest dries out over time, and above 85 % mould sets in.
+  - **Heat** warms the nest with the heat mat. Ideal is 24–30 °C; it cools back towards 21 °C room temperature.
+  - **Add seeds** scatters seeds in the arena for the foragers. The colony eats from the seed stores.
+  - **Speed** switches between 1x and 3x.
+- The top panel shows workers, brood, humidity, temperature, food and the colony's mood.
+  Good care makes the queen lay more and the brood grow into new workers; neglect (dry, cold,
+  no seeds) slows the brood, then kills brood and workers. If the queen dies, start a new colony.
+
+One in-game day is two minutes.
+
+## Tests
+
+Simulation logic is plain C# with no Unity references, covered by edit-mode tests:
+**Window → General → Test Runner → EditMode → Run All**.
+
 ## Project structure
 
 ```
 Assets/
   _Project/            # all game-specific content lives here
     Scripts/
-      Core/            # bootstrap, game loop, save/load, services
-      Colony/          # colony state: queen, brood, population, resources
-      Ants/            # ant agents: castes, needs, behaviour, pathfinding
-      Habitat/         # formicarium: chambers, tunnels, substrate, climate
-      UI/              # HUD, menus, screens
-      Platform/        # iOS/Android specifics: input, notifications, IAP
-    Scenes/            # Main.unity: starter scene
+      Simulation/      # Formicarium.Simulation: plain C#, no UnityEngine (nest, climate, ants, brood, colony)
+      Game/            # Formicarium.Game: drawing, camera, input, HUD; wraps the simulation
+    Tests/
+      EditMode/        # NUnit edit-mode tests for the simulation
+    Scenes/            # Main.unity: the game scene
     Settings/          # URP 2D pipeline, renderer, volume profile, input actions
     Prefabs/
     Sprites/

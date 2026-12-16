@@ -1,0 +1,17 @@
+{
+    "name": "Formicarium.Game",
+    "rootNamespace": "Formicarium.Game",
+    "references": [
+        "Formicarium.Simulation",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
