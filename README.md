@@ -4,25 +4,29 @@ A mobile formicarium (ant farm) simulator for iOS and Android, built with Unity 
 
 ## Status
 
-Empty project skeleton. Only the folder structure, `.gitignore` and this README are committed so far.
-`ProjectSettings/` and `Packages/` have not been generated yet: they are created by the Unity Editor
-the first time the project is opened (see Getting started).
+Empty Unity 2D project (URP 2D renderer), ready for development. It has one starter scene,
+`Assets/_Project/Scenes/Main.unity`, which is also the only scene in Build Settings.
+
+- Unity Editor: **6.7 LTS (6000.7.0f1)**
+- Based on the Unity 2D cross-platform template (URP 2D, Input System)
+- Asset serialization: Force Text; Version Control: Visible Meta Files; default editor mode: 2D
 
 ## Requirements
 
-- Unity Hub + a Unity LTS Editor version
+- Unity Hub + Unity **6.7 LTS (6000.7.0f1)**
 - Editor modules: **iOS Build Support** and **Android Build Support** (with OpenJDK and Android SDK & NDK Tools)
 - Xcode (for iOS builds, macOS only)
 
 ## Getting started
 
-1. In Unity Hub, create a new project with the **2D (URP)** or **2D** template, then move the generated
-   `ProjectSettings/` and `Packages/` folders into this repository (or open this folder directly with
-   **Add → Add project from disk** and let Unity generate them).
-2. In **Edit → Project Settings → Editor**, keep *Version Control* set to **Visible Meta Files** and
-   *Asset Serialization* set to **Force Text**.
-3. **File → Build Settings**: switch the platform to iOS or Android.
-4. Commit `ProjectSettings/`, `Packages/` and all `.meta` files.
+1. Sign in to Unity Hub and activate a licence (Personal is fine).
+2. In Unity Hub: **Add → Add project from disk**, choose this folder, open it with 6000.7.0f1.
+   The first open rebuilds `Library/`, which can take a few minutes.
+3. Open `Assets/_Project/Scenes/Main.unity`.
+4. **File → Build Profiles**: switch the platform to iOS or Android.
+5. Before the first store build, set the company name and bundle identifier in
+   **Project Settings → Player** (they are still the template defaults).
+6. Always commit `.meta` files together with their assets.
 
 ## Project structure
 
@@ -36,7 +40,8 @@ Assets/
       Habitat/         # formicarium: chambers, tunnels, substrate, climate
       UI/              # HUD, menus, screens
       Platform/        # iOS/Android specifics: input, notifications, IAP
-    Scenes/
+    Scenes/            # Main.unity: starter scene
+    Settings/          # URP 2D pipeline, renderer, volume profile, input actions
     Prefabs/
     Sprites/
     Animations/
